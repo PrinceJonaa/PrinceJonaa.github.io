@@ -3,6 +3,7 @@
 set -euo pipefail
 dir="${1:?download directory required}"
 target="${2:?target commit required}"
+export GH_REPO="${GITHUB_REPOSITORY:?GitHub repository required}"
 cd "$dir"
 sha="$(node -p 'require("./release.json").commit')"
 version="$(node -p 'require("./release.json").version')"
