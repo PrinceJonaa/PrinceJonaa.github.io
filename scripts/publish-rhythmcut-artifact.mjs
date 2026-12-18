@@ -80,6 +80,11 @@ try {
     'onnx/ort-wasm-simd-threaded.wasm', 'rust/rhythmcut_audio.wasm']) {
     if ((await stat(join(stage, asset))).size === 0) throw new Error('Missing release asset: ' + asset);
   }
+  // Package upstream bytes before injecting site-only navigation.
+  if (process.env.RHYTHMCUT_DOWNLOAD_DIR) {
+    const download = spawnSync('python3', ['scripts/package-web-download.py', stage, process.env.RHYTHMCUT_DOWNLOAD_DIR], { stdio: 'inherit' });
+    if (download.status !== 0) throw new Error('Download ZIP packaging failed');
+  }
   const shell = '<script type="module" src="/assets/app-return.js"></script>';
   const canonical = '<link rel="canonical" href="https://princejona.me/rhythmcut/" />';
   let html = await readFile(join(stage, 'index.html'), 'utf8');

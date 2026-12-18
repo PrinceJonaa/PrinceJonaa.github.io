@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-rhythmcut-artifact.mjs'
+      - 'scripts/package-web-download.py'
+      - 'scripts/publish-web-download.sh'
+      - 'scripts/write-rhythmcut-download-page.mjs'
       - '.github/workflows/rhythmcut-artifact-publish.yml'
       - '.node-version'
       - 'tests/catalog.test.mjs'
@@ -13,6 +16,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-rhythmcut-artifact.mjs'
+      - 'scripts/package-web-download.py'
+      - 'scripts/publish-web-download.sh'
+      - 'scripts/write-rhythmcut-download-page.mjs'
       - '.github/workflows/rhythmcut-artifact-publish.yml'
       - '.node-version'
       - 'scripts/verify-rhythmcut-live.mjs'
@@ -42,9 +48,18 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Download and validate Vercel production archive before changing Pages
+        env:
+          RHYTHMCUT_DOWNLOAD_DIR: ${{ runner.temp }}/rhythmcut-web-download
         run: node scripts/publish-rhythmcut-artifact.mjs
       - name: Verify public catalog and route invariants against staged release
         run: node --test tests/catalog.test.mjs tests/live-release.test.mjs
+      - name: Publish public downloadable build and checksum
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/publish-web-download.sh "$RUNNER_TEMP/rhythmcut-web-download" "$GITHUB_SHA"
+          node scripts/write-rhythmcut-download-page.mjs
       - name: Commit only approved RhythmCut site files and evidence
         if: github.event_name != 'pull_request'
         id: publish
@@ -82,4 +97,7 @@ jobs:
         timeout-minutes: 12
         env:
           LIVE_VERIFY_MAX_WAIT_MS: '480000'
-        run: node scripts/verify-rhythmcut-live.mjs
+        run: |
+          node scripts/verify-rhythmcut-live.mjs
+          curl --fail --retry 5 --retry-delay 5 -sSL "https://princejona.me/rhythmcut/download.html?ci_verify=$GITHUB_SHA" -o "$RUNNER_TEMP/rhythmcut-download-live.html"
+          cmp rhythmcut/download.html "$RUNNER_TEMP/rhythmcut-download-live.html"
