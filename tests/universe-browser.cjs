@@ -63,6 +63,14 @@ async function serve(){const root=process.cwd();const mime={'.html':'text/html',
  for (const width of [320,390,430]) {
   await page.setViewportSize({width,height:844});
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('universe:shortcut-mode',{detail:{mode:'icon'}})));
+  // Resize and stylesheet media-query updates are asynchronous in Chromium.
+  // Wait for the expected dock geometry, then keep every existing assertion.
+  await page.waitForFunction(()=>{
+   const button=document.querySelector('.universe-return');
+   if(!button||!matchMedia('(max-width:600px)').matches)return false;
+   const r=button.getBoundingClientRect();
+   return r.left>=0&&r.left<=20&&Math.abs((r.top+r.height/2)/innerHeight-.46)<.04;
+  },{},{timeout:5000});
   const placement=await page.locator('.universe-return').evaluate(button=>{
    const r=button.getBoundingClientRect();
    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
