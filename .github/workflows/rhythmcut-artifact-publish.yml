@@ -4,9 +4,6 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-rhythmcut-artifact.mjs'
-      - 'scripts/package-web-download.py'
-      - 'scripts/publish-web-download.sh'
-      - 'scripts/write-rhythmcut-download-page.mjs'
       - '.github/workflows/rhythmcut-artifact-publish.yml'
       - '.node-version'
       - 'tests/catalog.test.mjs'
@@ -16,9 +13,6 @@ on:
     branches: [main]
     paths:
       - 'scripts/publish-rhythmcut-artifact.mjs'
-      - 'scripts/package-web-download.py'
-      - 'scripts/publish-web-download.sh'
-      - 'scripts/write-rhythmcut-download-page.mjs'
       - '.github/workflows/rhythmcut-artifact-publish.yml'
       - '.node-version'
       - 'scripts/verify-rhythmcut-live.mjs'
@@ -47,19 +41,28 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-      - name: Download and validate Vercel production archive before changing Pages
-        env:
-          RHYTHMCUT_DOWNLOAD_DIR: ${{ runner.temp }}/rhythmcut-web-download
-        run: node scripts/publish-rhythmcut-artifact.mjs
-      - name: Verify public catalog and route invariants against staged release
-        run: node --test tests/catalog.test.mjs tests/live-release.test.mjs
-      - name: Publish public downloadable build and checksum
+      - name: Revoke the mistakenly public RhythmCut release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
         run: |
-          bash scripts/publish-web-download.sh "$RUNNER_TEMP/rhythmcut-web-download" "$GITHUB_SHA"
-          node scripts/write-rhythmcut-download-page.mjs
+          set -euo pipefail
+          tag='web-v0.5.2-281d4dd4c071ceda187acfe22f72ce6097ee09c0'
+          releases="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          if grep -Fxq "$tag" <<< "$releases"; then
+            gh release delete "$tag" --yes --cleanup-tag
+          fi
+          releases="$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')"
+          if grep -Fxq "$tag" <<< "$releases"; then
+            echo "Public release still exists" >&2
+            exit 1
+          fi
+      - name: Download and validate Vercel production archive before changing Pages
+        run: node scripts/publish-rhythmcut-artifact.mjs
+      - name: Verify public catalog and route invariants against staged release
+        run: node --test tests/catalog.test.mjs tests/live-release.test.mjs
       - name: Commit only approved RhythmCut site files and evidence
         if: github.event_name != 'pull_request'
         id: publish
@@ -79,7 +82,7 @@ jobs:
           git push origin HEAD:main
           echo 'published=true' >> "$GITHUB_OUTPUT"
       - name: Explicitly request classic GitHub Pages rebuild
-        if: steps.publish.outputs.published == 'true'
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,7 +100,4 @@ jobs:
         timeout-minutes: 12
         env:
           LIVE_VERIFY_MAX_WAIT_MS: '480000'
-        run: |
-          node scripts/verify-rhythmcut-live.mjs
-          curl --fail --retry 5 --retry-delay 5 -sSL "https://princejona.me/rhythmcut/download.html?ci_verify=$GITHUB_SHA" -o "$RUNNER_TEMP/rhythmcut-download-live.html"
-          cmp rhythmcut/download.html "$RUNNER_TEMP/rhythmcut-download-live.html"
+        run: node scripts/verify-rhythmcut-live.mjs
