@@ -59,10 +59,26 @@ jobs:
             echo "Public release still exists" >&2
             exit 1
           fi
-      - name: Download and validate Vercel production archive before changing Pages
+      - name: Wait for the file-only deployment during the 0.6 migration
+        if: github.event_name != 'pull_request'
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            version="$(curl --fail --silent --show-error --max-time 10 'https://rhythmcut.vercel.app/rhythmcut/release.json' | jq -r .version)"
+            if [[ "$version" != '0.5.2' ]]; then exit 0; fi
+            sleep 10
+          done
+          echo "Waiting for the new file-only Vercel deployment timed out" >&2
+          exit 1
+      - name: Download and validate Vercel production browser files before changing Pages
         run: node scripts/publish-rhythmcut-artifact.mjs
       - name: Verify public catalog and route invariants against staged release
-        run: node --test tests/catalog.test.mjs tests/live-release.test.mjs
+        run: |
+          node --test tests/catalog.test.mjs tests/live-release.test.mjs
+          test ! -e rhythmcut/download.html
+          if grep -Fq '/rhythmcut/download.html' apps/index.html; then exit 1; fi
       - name: Commit only approved RhythmCut site files and evidence
         if: github.event_name != 'pull_request'
         id: publish
@@ -100,4 +116,9 @@ jobs:
         timeout-minutes: 12
         env:
           LIVE_VERIFY_MAX_WAIT_MS: '480000'
-        run: node scripts/verify-rhythmcut-live.mjs
+        run: |
+          node scripts/verify-rhythmcut-live.mjs
+          curl --fail --retry 3 -sSL "https://princejona.me/apps/?ci_verify=$GITHUB_SHA" -o "$RUNNER_TEMP/apps-live.html"
+          if grep -Fq '/rhythmcut/download.html' "$RUNNER_TEMP/apps-live.html"; then exit 1; fi
+          code="$(curl --retry 3 -sSL -o /dev/null -w '%{http_code}' "https://princejona.me/rhythmcut/download.html?ci_verify=$GITHUB_SHA")"
+          case "$code" in 404|410) ;; *) echo "Unexpected public download route HTTP $code"; exit 1;; esac
