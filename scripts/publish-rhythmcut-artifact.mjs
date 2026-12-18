@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, writeFile, stat, rm, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -55,25 +56,78 @@ try {
       info.commit !== release.commit || info.version !== release.version || info.sourceRef !== 'main' || info.manifest !== 'release.json') {
     throw new Error('Published artifact identity disagrees with the production release');
   }
+  const stage = join(temp, 'dist');
+  await mkdir(stage);
+  let bytes = 0;
+  // Transitional fallback for the one deployed pre-0.6 release only.
+  if (release.commit === '281d4dd4c071ceda187acfe22f72ce6097ee09c0' && release.version === '0.5.2') {
   const archive = join(temp, 'release.tar.gz');
   const response = await request('rhythmcut-release.tar.gz');
   const contentLength = Number(response.headers.get('content-length') || 0);
   if (contentLength > 120000000) throw new Error('Public release archive too large');
   if (!response.body) throw new Error('Release archive has no response body');
   await pipeline(Readable.fromWeb(response.body), createWriteStream(archive));
-  const bytes = (await stat(archive)).size;
+  bytes = (await stat(archive)).size;
   if (bytes < 50000 || bytes > 120000000) throw new Error('Unexpected archive size: ' + bytes);
-  const stage = join(temp, 'dist');
-  await mkdir(stage);
   const extracted = spawnSync('python3', ['-c', extractPython, archive, stage], { encoding: 'utf8' });
   if (extracted.status !== 0) throw new Error('Unsafe/invalid release archive: ' + extracted.stderr);
   console.log(extracted.stdout.trim());
+  } else {
+    const manifest = await jsonResponse('release-files.json');
+    if (manifest.commit !== release.commit || manifest.version !== release.version ||
+        !Array.isArray(manifest.files) || manifest.files.length < 10 || manifest.files.length > 20000) {
+      throw new Error('Invalid browser asset inventory');
+    }
+    const seen = new Set();
+    for (const file of manifest.files) {
+      const parts = typeof file.path === 'string' ? file.path.split('/') : [];
+      if (!parts.length || parts.some(part => !part || part === '.' || part === '..' ||
+          part === '.git' || part === 'node_modules' || part.startsWith('.env') ||
+          /[\\\x00-\x1f\x7f]/.test(part)) ||
+          /\.(?:zip|tar|tar\.gz|tgz)$/i.test(file.path) || file.path === 'release-files.json' ||
+          seen.has(file.path) || !Number.isSafeInteger(file.bytes) || file.bytes < 0 ||
+          file.bytes > 150000000 || !/^[a-f0-9]{64}$/.test(file.sha256)) {
+        throw new Error('Unsafe browser asset inventory entry');
+      }
+      seen.add(file.path);
+      bytes += file.bytes;
+      if (bytes > 900000000) throw new Error('Browser asset inventory too large');
+    }
+    if (!seen.has('index.html') || !seen.has('release.json') || !seen.has('release-info.json')) {
+      throw new Error('Browser asset inventory is incomplete');
+    }
+    // Bounded batches, with exact byte counts and digests before staging.
+    for (let i = 0; i < manifest.files.length; i += 4) {
+      await Promise.all(manifest.files.slice(i, i + 4).map(async file => {
+        const path = file.path.split('/').map(encodeURIComponent).join('/');
+        const url = new URL('/' + path, origin);
+        const response = await fetch(url, { cache: 'no-store', redirect: 'error' });
+        if (!response.ok || !response.body) throw new Error('Failed browser asset: ' + file.path);
+        const target = join(stage, file.path);
+        await mkdir(resolve(target, '..'), { recursive: true });
+        let received = 0;
+        const hash = createHash('sha256');
+        await pipeline(Readable.fromWeb(response.body), async function* (source) {
+          for await (const chunk of source) {
+            received += chunk.length;
+            if (received > file.bytes) throw new Error('Browser asset exceeded expected size: ' + file.path);
+            hash.update(chunk);
+            yield chunk;
+          }
+        }, createWriteStream(target));
+        if (received !== file.bytes || hash.digest('hex') !== file.sha256) {
+          throw new Error('Browser asset digest mismatch: ' + file.path);
+        }
+      }));
+    }
+    console.log('Verified individual browser assets:', seen.size, 'files', bytes, 'bytes');
+  }
   const built = JSON.parse(await readFile(join(stage, 'release.json'), 'utf8'));
   const packaged = JSON.parse(await readFile(join(stage, 'release-info.json'), 'utf8'));
   if (built.app !== 'RhythmCut' || built.path !== '/rhythmcut/' || packaged.app !== built.app || packaged.path !== built.path || packaged.kind !== 'static-browser-build' ||
       built.commit !== release.commit || built.version !== release.version || built.sourceRef !== 'main' ||
       packaged.commit !== built.commit || packaged.version !== built.version) {
-    throw new Error('Downloaded archive does not match verified public release manifest');
+    throw new Error('Downloaded files do not match verified public release manifest');
   }
   for (const asset of ['index.html', 'coi-serviceworker.js', 'site.webmanifest',
     'fonts/BarlowCondensed-SemiBold.ttf', 'vision/wasm/vision_wasm_module_internal.wasm',
@@ -123,7 +177,7 @@ try {
   patchField('lastKnownIssue', 'Pages publication awaiting independent live acceptance; physical iPhone performance is not certified.');
   entry = entry.replace('deploymentVerifiedAt:reviewedAt', 'deploymentVerifiedAt:null');
   await writeFile(file, registry.replace(match[0], entry));
-  console.log('Staged verified production RhythmCut', release.version, release.commit, bytes + '-byte public archive');
+  console.log('Staged verified production RhythmCut', release.version, release.commit, bytes + '-byte verified publication');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }
