@@ -1,7 +1,7 @@
 {
   "app": "RhythmCut",
   "edition": "Unified Timeline Studio",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "source": "https://github.com/PrinceJonaa/rhythmcut",
   "sourceRef": "main",
   "publicationMode": "pinned",
@@ -12,9 +12,9 @@
     "background preview copies",
     "prepared-frame backend (diagnostic opt-in, no device auto-enabled)"
   ],
-  "commit": "281d4dd4c071ceda187acfe22f72ce6097ee09c0",
+  "commit": "a3cfaea3a21d2f6100170929aab5248a25a028af",
   "path": "/rhythmcut/",
-  "builtAt": "2026-12-18T20:51:21.008Z",
+  "builtAt": "2026-12-18T21:12:48.347Z",
   "verifiedChecks": [
     "Node 22 typecheck and unit tests",
     "Timeline editing and seed history",

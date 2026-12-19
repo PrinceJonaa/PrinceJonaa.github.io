@@ -1,0 +1,1 @@
+import{C as e,gt as t}from"./index-fEPeorkf.js";t();var n=e(),r=({progress:e,className:t=``})=>(0,n.jsx)(`div`,{className:`absolute top-0 left-0 right-0 h-1 bg-white/10 z-50 ${t}`,children:(0,n.jsx)(`div`,{className:`h-full bg-red-500 transition-all duration-100 ease-linear shadow-[0_0_8px_rgba(239,68,68,0.8)]`,style:{width:`${e}%`}})});export{r as t};
