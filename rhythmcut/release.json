@@ -12,9 +12,9 @@
     "background preview copies",
     "prepared-frame backend (diagnostic opt-in, no device auto-enabled)"
   ],
-  "commit": "0ebf70da092ff01e7e9ae9e4bd08080b43d47713",
+  "commit": "d4d1c4b92c71715366319d16799bc8bd19112a50",
   "path": "/rhythmcut/",
-  "builtAt": "2026-12-25T21:24:06.129Z",
+  "builtAt": "2026-12-25T21:30:48.295Z",
   "verifiedChecks": [
     "Node 22 typecheck and unit tests",
     "Timeline editing and seed history",
