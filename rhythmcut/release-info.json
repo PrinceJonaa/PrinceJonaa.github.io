@@ -1,10 +1,10 @@
 {
   "app": "RhythmCut",
   "version": "0.6.0",
-  "commit": "ec77a88bca81e38c8d3dbf35b72972d416912ebc",
+  "commit": "146074faf26e93d2bb35237d06210d3d2eac516e",
   "sourceRef": "main",
   "path": "/rhythmcut/",
   "manifest": "release.json",
   "kind": "static-browser-build",
-  "createdAt": "2026-12-25T21:07:09.038Z"
+  "createdAt": "2026-12-25T21:17:24.384Z"
 }
