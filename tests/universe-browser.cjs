@@ -57,7 +57,7 @@ async function serve(){const root=process.cwd();const mime={'.html':'text/html',
  });assert.deepEqual(result,{prematurelyDone:false,key:'B',afterTimer:'C',timerClean:true,clean:true,failed:false,dirty:true});
  // App return navigation preserves the original editor browsing context.
  await page.goto(base+'/rhythmcut/');await page.locator('.universe-return').waitFor();await page.locator('.rc-app').waitFor();assert.equal(await page.locator('.rc-app').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1),true,'RhythmCut fits below return row');await page.locator('.universe-return').click();const popupPromise=context.waitForEvent('page');await page.locator('#universe-return-dialog a[href="/apps/"]').click();const popup=await popupPromise;await popup.waitForLoadState();assert.ok(popup.url().endsWith('/apps/'));assert.ok(page.url().endsWith('/rhythmcut/'));await popup.close();await page.getByRole('button',{name:'Keep editing'}).click();
- // Shortcut regression: keep the optional control in a usable middle-edge dock
+ // Shortcut regression: keep the optional control in the editor toolbar
  // without consuming editor viewport space. These are simulated browser widths,
  // not physical-iPhone certification; the existing suite owns this check.
  for (const width of [320,390,430]) {
@@ -66,14 +66,14 @@ async function serve(){const root=process.cwd();const mime={'.html':'text/html',
   const placement=await page.locator('.universe-return').evaluate(button=>{
    const r=button.getBoundingClientRect();
    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-   return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,centerY:r.top+r.height/2,
+   return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,inToolbar:!!button.closest(".rc-home-motion-controls .rc-universe-slot")&&getComputedStyle(button).position==="static",
     minTarget:Math.min(r.width,r.height),clickable:hit===button,scrollWidth:document.documentElement.scrollWidth,
     viewportWidth:innerWidth,viewportHeight:innerHeight};
   });
-  assert.ok(placement.left>=0&&placement.left<=20,'RhythmCut '+width+'px shortcut stays at left edge');
+  assert.ok(placement.left>=0&&placement.viewportWidth-placement.right<=28,'RhythmCut '+width+'px shortcut stays at toolbar end');
   assert.ok(placement.right<=placement.viewportWidth,'RhythmCut '+width+'px shortcut fully fits horizontally');
   assert.ok(placement.top>=0&&placement.bottom<=placement.viewportHeight,'RhythmCut '+width+'px shortcut fully fits vertically');
-  assert.ok(Math.abs(placement.centerY/placement.viewportHeight-.46)<.04,'RhythmCut '+width+'px shortcut docks near vertical middle');
+  assert.ok(placement.inToolbar&&placement.bottom<=90,'RhythmCut '+width+'px shortcut stays in the top toolbar, clear of editing gestures');
   assert.ok(placement.minTarget>=40,'RhythmCut '+width+'px shortcut keeps an accessible tap target');
   assert.ok(placement.clickable,'RhythmCut '+width+'px shortcut is the topmost hit target');
   assert.ok(placement.scrollWidth<=placement.viewportWidth+1,'RhythmCut '+width+'px shortcut does not cause horizontal overflow');
