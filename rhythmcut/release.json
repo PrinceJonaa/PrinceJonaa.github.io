@@ -1,31 +1,35 @@
 {
   "app": "RhythmCut",
   "edition": "Unified Timeline Studio",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "source": "https://github.com/PrinceJonaa/rhythmcut",
   "sourceRef": "main",
   "publicationMode": "pinned",
   "features": [
+    "Resizable Studio panels, song map and searchable tool rail",
+    "Camera pass review and synchronized comparison",
+    "Creative layers, scopes, selective paste and motion curves",
+    "Project duplication and delivery presets",
+    "Director briefs, passage preferences and alternative drafts",
+    "Source-anchored highlights, coverage suggestions and optional camera motion",
     "shared source timing and 0.5x-1x B-roll",
     "persistent quality-protected Shuffle usage",
     "onset-aware scoring",
     "background preview copies",
     "prepared-frame backend (diagnostic opt-in, no device auto-enabled)"
   ],
-  "commit": "17adf42e529d3b06692c32d56d7036d5b360299c",
+  "commit": "3d314ce51422314a271f94bc0bc4f11893297814",
   "path": "/rhythmcut/",
-  "builtAt": "2027-01-01T08:07:58.366Z",
+  "builtAt": "2027-01-01T17:40:40.236Z",
   "verifiedChecks": [
-    "Node 22 typecheck and unit tests",
-    "Timeline editing and seed history",
-    "variable Shuffle and Keep Timing",
-    "section replacement and storage",
-    "native and compatibility decoded exports",
-    "face and pose worker inference and model failure",
-    "scoped installed-worker update"
+    "Studio inspector, project library, camera monitor and delivery in Chromium",
+    "Decoded WebM and MP4 creative fixtures",
+    "0.9 focused typecheck and local unit tests",
+    "Director draft approval, undo, redo, discard and project reopen",
+    "Decoded MP4 camera motion fixture"
   ],
   "limitations": [
-    "Physical iPhone and Android performance not certified",
+    "Real-time compatibility capture may miss early frames",
     "Optional scene and music semantic-model accuracy not established"
   ]
 }
